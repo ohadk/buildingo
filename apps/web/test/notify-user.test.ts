@@ -1,0 +1,225 @@
+import { inspect } from "node:util";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sendWhatsApp } from "@/lib/notify";
+import {
+  notifyUser,
+  WHATSAPP_TIMEOUT_MS,
+  type NotifyUserInput,
+} from "@/lib/notify-user";
+import { userPiiStorageFields } from "@/lib/pii";
+import { memoryDb } from "./helpers/memory-db";
+
+vi.mock("@/lib/notify", () => ({ sendWhatsApp: vi.fn() }));
+
+const send = vi.mocked(sendWhatsApp);
+
+const B1 = "11111111-1111-1111-1111-111111111111";
+const B2 = "22222222-2222-2222-2222-222222222222";
+const U1 = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const PHONE = "+972548899656";
+const TEXT = "שלום";
+
+function seedRecipient(overrides: Record<string, unknown> = {}) {
+  memoryDb.seed("users", [
+    {
+      id: U1,
+      building_id: B1,
+      phone_number: PHONE,
+      whatsapp_opt_in_at: "2026-12-01T00:00:00.000Z",
+      ...overrides,
+    },
+  ]);
+}
+
+function input(overrides: Partial<NotifyUserInput> = {}): NotifyUserInput {
+  return {
+    userId: U1,
+    buildingId: B1,
+    type: "ticket_status_changed",
+    title: "כותרת",
+    body: "גוף",
+    data: { ticket_id: "t1" },
+    whatsappText: TEXT,
+    ...overrides,
+  };
+}
+
+const inbox = () => memoryDb.all("notifications");
+
+describe("notifyUser", () => {
+  let consoleSpies: ReturnType<typeof vi.spyOn>[];
+
+  beforeEach(() => {
+    process.env.WHATSAPP_NOTIFICATIONS_ENABLED = "true";
+    send.mockResolvedValue({
+      sent: true,
+      provider: "waha",
+      detail: `WhatsApp sent to ${PHONE}`,
+    });
+    consoleSpies = (["log", "info", "warn", "error"] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => {}),
+    );
+  });
+
+  afterEach(() => {
+    delete process.env.WHATSAPP_NOTIFICATIONS_ENABLED;
+    delete process.env.PII_SECRET_KEY;
+    vi.restoreAllMocks();
+  });
+
+  /** Everything the code under test printed, with Error messages expanded. */
+  const printed = () =>
+    consoleSpies
+      .flatMap((spy) => spy.mock.calls)
+      .map((args) =>
+        args.map((a) => (typeof a === "string" ? a : inspect(a, { depth: 6 }))).join(" "),
+      )
+      .join("\n");
+
+  it("writes the inbox row", async () => {
+    seedRecipient();
+    await notifyUser(input());
+
+    expect(inbox()).toHaveLength(1);
+    expect(inbox()[0]).toMatchObject({
+      user_id: U1,
+      building_id: B1,
+      type: "ticket_status_changed",
+      title: "כותרת",
+      body: "גוף",
+      data: { ticket_id: "t1" },
+    });
+    expect(inbox()[0].read_at ?? null).toBeNull();
+  });
+
+  it("sends WhatsApp when the switch is on and the person opted in", async () => {
+    seedRecipient();
+    await notifyUser(input());
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(PHONE, TEXT);
+  });
+
+  it("keeps WhatsApp silent for a person who did not opt in", async () => {
+    seedRecipient({ whatsapp_opt_in_at: null });
+    await notifyUser(input());
+
+    expect(inbox()).toHaveLength(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps WhatsApp silent while the server switch is off", async () => {
+    process.env.WHATSAPP_NOTIFICATIONS_ENABLED = "false";
+    seedRecipient();
+    await notifyUser(input());
+
+    expect(inbox()).toHaveLength(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps WhatsApp silent when the phone is not in international form", async () => {
+    seedRecipient({ phone_number: "0548899656" });
+    await notifyUser(input());
+
+    expect(inbox()).toHaveLength(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps WhatsApp silent when the caller gives no WhatsApp text", async () => {
+    seedRecipient();
+    await notifyUser(input({ whatsappText: undefined }));
+
+    expect(inbox()).toHaveLength(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sends to the decrypted number when the phone is stored encrypted", async () => {
+    process.env.PII_SECRET_KEY = Buffer.alloc(32, 7).toString("base64");
+    const stored = userPiiStorageFields({ phone: PHONE });
+    expect(stored.phone_number).toBeNull(); // the plain column really is empty
+    seedRecipient({ ...stored });
+
+    await notifyUser(input());
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(PHONE, TEXT);
+  });
+
+  it("resolves and keeps the inbox row when the sender rejects", async () => {
+    send.mockRejectedValue(new Error("failed for 972548899656@c.us"));
+    seedRecipient();
+
+    await expect(notifyUser(input())).resolves.toBeUndefined();
+    expect(inbox()).toHaveLength(1);
+  });
+
+  it("gives up on a sender that never answers after WHATSAPP_TIMEOUT_MS", async () => {
+    vi.useFakeTimers();
+    try {
+      send.mockReturnValue(new Promise(() => {}));
+      seedRecipient();
+
+      let settled = false;
+      const pending = notifyUser(input()).then(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(WHATSAPP_TIMEOUT_MS - 1);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(settled).toBe(true);
+      expect(inbox()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still attempts WhatsApp when the inbox insert fails", async () => {
+    seedRecipient();
+    memoryDb.failTable("notifications", 'relation "notifications" does not exist');
+
+    await expect(notifyUser(input())).resolves.toBeUndefined();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["is in another building", { building_id: B2 }],
+    ["moved out of the building", { building_id: null }],
+    ["is suspended", { account_status: "suspended" }],
+    ["deleted their account", { account_status: "deleted", deleted_at: "2026-12-01T00:00:00.000Z" }],
+  ])("does nothing when the recipient %s", async (_label, overrides) => {
+    seedRecipient(overrides);
+    await notifyUser(input());
+
+    expect(inbox()).toHaveLength(0);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for an unknown user", async () => {
+    await expect(notifyUser(input())).resolves.toBeUndefined();
+
+    expect(inbox()).toHaveLength(0);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("never prints the phone number, on success or on failure", async () => {
+    // 1. Success — the provider's own detail text contains the number.
+    seedRecipient();
+    await notifyUser(input());
+
+    // 2. The sender fails with the number inside the error message.
+    send.mockRejectedValueOnce(new Error("failed for 972548899656@c.us"));
+    await notifyUser(input());
+
+    // 3. The inbox insert fails.
+    memoryDb.failTable("notifications", "boom");
+    await notifyUser(input());
+
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(printed()).not.toContain("548899656");
+    // The failures were reported, and say who they were about.
+    expect(printed()).toContain(U1);
+  });
+});
