@@ -74,8 +74,16 @@ async function sendWhatsAppCopy(recipient: UserRow, input: NotifyUserInput) {
     }
     // `result.detail` names the phone number, so only the outcome is logged.
     const outcome = { userId, type, sent: result.sent, provider: result.provider };
-    if (result.sent) console.log("[notifyUser] WhatsApp sent", outcome);
-    else console.warn("[notifyUser] WhatsApp not sent", outcome);
+    if (result.sent) {
+      console.log("[notifyUser] WhatsApp sent", outcome);
+    } else {
+      // The provider's reason is what makes a failure fixable; it can quote
+      // the recipient, so it goes through redact() first.
+      console.warn("[notifyUser] WhatsApp not sent", {
+        ...outcome,
+        reason: redact(result.detail, phone),
+      });
+    }
   } catch (err) {
     console.error("[notifyUser] WhatsApp failed", {
       userId,

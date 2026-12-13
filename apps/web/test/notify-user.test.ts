@@ -204,6 +204,21 @@ describe("notifyUser", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("logs why the provider did not send, without the phone number", async () => {
+    send.mockResolvedValue({
+      sent: false,
+      provider: "twilio-whatsapp",
+      detail: `Twilio error 400: whatsapp:${PHONE} is not reachable (63016)`,
+    });
+    seedRecipient();
+
+    await notifyUser(input());
+
+    // Whoever switches this on in production needs the reason to act on it.
+    expect(printed()).toContain("63016");
+    expect(printed()).not.toContain("548899656");
+  });
+
   it("never prints the phone number, on success or on failure", async () => {
     // 1. Success — the provider's own detail text contains the number.
     seedRecipient();
