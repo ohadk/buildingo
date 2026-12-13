@@ -26,6 +26,22 @@ describe("in-memory database fake", () => {
     expect(ids(result)).toEqual(["c", "d"]);
   });
 
+  it("compares timestamps as times, not as text", async () => {
+    memoryDb.seed("events", [
+      { id: "early", at: "2026-12-01T10:00:00.000Z" },
+      { id: "same", at: "2026-12-01T11:00:00.000Z" },
+      { id: "late", at: "2026-12-01T12:00:00+00:00" },
+    ]);
+    // Same instant as "same", written with microseconds as Dart does.
+    const cutoff = "2026-12-01T11:00:00.000000Z";
+
+    const upTo = await memoryDb.client().from("events").select("*").lte("at", cutoff);
+    const after = await memoryDb.client().from("events").select("*").gt("at", cutoff);
+
+    expect(ids(upTo)).toEqual(["early", "same"]);
+    expect(ids(after)).toEqual(["late"]);
+  });
+
   it("seeded and inserted users get account_status active and deleted_at null", async () => {
     memoryDb.seed("users", [{ id: "seeded" }]);
     await memoryDb.client().from("users").insert({ id: "inserted" });

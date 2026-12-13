@@ -158,6 +158,36 @@ describe("POST /api/notifications/read", () => {
     expect(readAtOf(N2)).toBeNull();
   });
 
+  it("marks only what existed at upTo, so a later arrival stays unread", async () => {
+    seedWorld();
+
+    // The app loaded its list when N1 (10:00) was the newest; N2 came at 11:00.
+    const res = await markRead(asA(), { upTo: "2026-12-01T10:00:00.000Z" });
+
+    expect(res.status).toBe(200);
+    expect(res.json).toEqual({ unreadCount: 1 });
+    expect(readAtOf(N1)).not.toBeNull();
+    expect(readAtOf(N2)).toBeNull();
+  });
+
+  it("accepts the microsecond timestamps the mobile app sends", async () => {
+    seedWorld();
+
+    const res = await markRead(asA(), { upTo: "2026-12-01T11:00:00.000000Z" });
+
+    expect(res.status).toBe(200);
+    expect(res.json).toEqual({ unreadCount: 0 });
+  });
+
+  it("answers 400 for an upTo that is not a timestamp", async () => {
+    seedWorld();
+
+    const res = await markRead(asA(), { upTo: "yesterday" });
+
+    expect(res.status).toBe(400);
+    expect(readAtOf(N1)).toBeNull();
+  });
+
   it("ignores ids that belong to someone else", async () => {
     seedWorld();
 

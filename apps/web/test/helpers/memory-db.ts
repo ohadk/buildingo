@@ -14,6 +14,23 @@ function uuid() {
   return crypto.randomUUID();
 }
 
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+/**
+ * Orders two values the way Postgres would for the column types the tests
+ * use: timestamps by instant (so `…00.000Z` equals `…00.000000Z`), anything
+ * else as text.
+ */
+function compare(left: unknown, right: unknown): number {
+  const a = String(left ?? "");
+  const b = String(right ?? "");
+  if (ISO_TIMESTAMP.test(a) && ISO_TIMESTAMP.test(b)) {
+    const diff = Date.parse(a) - Date.parse(b);
+    if (!Number.isNaN(diff)) return diff;
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function matchFilter(row: Row, column: string, op: string, value: unknown): boolean {
   const left = row[column];
   if (op === "eq") return left === value;
@@ -21,10 +38,10 @@ function matchFilter(row: Row, column: string, op: string, value: unknown): bool
   if (op === "neq") return left != null && left !== value;
   // A column the fake never stored reads as NULL, like a nullable column.
   if (op === "is") return value === null ? left == null : left === value;
-  if (op === "gt") return String(left ?? "") > String(value ?? "");
-  if (op === "gte") return String(left ?? "") >= String(value ?? "");
-  if (op === "lt") return String(left ?? "") < String(value ?? "");
-  if (op === "lte") return String(left ?? "") <= String(value ?? "");
+  if (op === "gt") return compare(left, value) > 0;
+  if (op === "gte") return compare(left, value) >= 0;
+  if (op === "lt") return compare(left, value) < 0;
+  if (op === "lte") return compare(left, value) <= 0;
   if (op === "in") return Array.isArray(value) && value.includes(left);
   return true;
 }
