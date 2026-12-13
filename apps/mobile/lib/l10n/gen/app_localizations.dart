@@ -4836,6 +4836,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Whole year'**
   String get allYear;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsTitle;
+
+  /// No description provided for @notificationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications yet'**
+  String get notificationsEmpty;
+
+  /// No description provided for @notificationsEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates on your tickets will appear here'**
+  String get notificationsEmptyHint;
+
+  /// No description provided for @notifTicketStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket update: {title}'**
+  String notifTicketStatusTitle(String title);
+
+  /// No description provided for @notifTicketStatusBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Status changed to “{status}”'**
+  String notifTicketStatusBody(String status);
+
+  /// No description provided for @statusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get statusRejected;
+
+  /// No description provided for @notificationTicketGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This ticket no longer exists'**
+  String get notificationTicketGone;
+
+  /// No description provided for @timeJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get timeJustNow;
+
+  /// No description provided for @minutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min ago'**
+  String minutesAgo(String n);
+
+  /// No description provided for @hoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} h ago'**
+  String hoursAgo(String n);
 }
 
 class _AppLocalizationsDelegate

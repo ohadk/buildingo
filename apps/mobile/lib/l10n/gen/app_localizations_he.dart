@@ -2621,4 +2621,42 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get allYear => 'כל השנה';
+
+  @override
+  String get notificationsTitle => 'התראות';
+
+  @override
+  String get notificationsEmpty => 'אין התראות עדיין';
+
+  @override
+  String get notificationsEmptyHint => 'עדכונים על הקריאות שלכם יופיעו כאן';
+
+  @override
+  String notifTicketStatusTitle(String title) {
+    return 'עדכון בקריאה: $title';
+  }
+
+  @override
+  String notifTicketStatusBody(String status) {
+    return 'הסטטוס עודכן ל״$status״';
+  }
+
+  @override
+  String get statusRejected => 'נדחה';
+
+  @override
+  String get notificationTicketGone => 'הקריאה הזו כבר לא קיימת';
+
+  @override
+  String get timeJustNow => 'עכשיו';
+
+  @override
+  String minutesAgo(String n) {
+    return 'לפני $n דק׳';
+  }
+
+  @override
+  String hoursAgo(String n) {
+    return 'לפני $n שע׳';
+  }
 }

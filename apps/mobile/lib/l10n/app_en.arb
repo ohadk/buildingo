@@ -971,5 +971,19 @@
   "addMoreFiles": "Add more files",
   "uploadNFiles": "Upload {n} files",
   "@uploadNFiles": {"placeholders": {"n": {"type": "String"}}},
-  "allYear": "Whole year"
+  "allYear": "Whole year",
+  "notificationsTitle": "Notifications",
+  "notificationsEmpty": "No notifications yet",
+  "notificationsEmptyHint": "Updates on your tickets will appear here",
+  "notifTicketStatusTitle": "Ticket update: {title}",
+  "@notifTicketStatusTitle": {"placeholders": {"title": {"type": "String"}}},
+  "notifTicketStatusBody": "Status changed to “{status}”",
+  "@notifTicketStatusBody": {"placeholders": {"status": {"type": "String"}}},
+  "statusRejected": "Rejected",
+  "notificationTicketGone": "This ticket no longer exists",
+  "timeJustNow": "Just now",
+  "minutesAgo": "{n} min ago",
+  "@minutesAgo": {"placeholders": {"n": {"type": "String"}}},
+  "hoursAgo": "{n} h ago",
+  "@hoursAgo": {"placeholders": {"n": {"type": "String"}}}
 }

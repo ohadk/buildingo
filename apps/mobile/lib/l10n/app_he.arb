@@ -823,5 +823,15 @@
   "addAttachment": "הוספת קובץ (מצלמה / גלריה)",
   "addMoreFiles": "הוספת קבצים נוספים",
   "uploadNFiles": "העלאת {n} קבצים",
-  "allYear": "כל השנה"
+  "allYear": "כל השנה",
+  "notificationsTitle": "התראות",
+  "notificationsEmpty": "אין התראות עדיין",
+  "notificationsEmptyHint": "עדכונים על הקריאות שלכם יופיעו כאן",
+  "notifTicketStatusTitle": "עדכון בקריאה: {title}",
+  "notifTicketStatusBody": "הסטטוס עודכן ל״{status}״",
+  "statusRejected": "נדחה",
+  "notificationTicketGone": "הקריאה הזו כבר לא קיימת",
+  "timeJustNow": "עכשיו",
+  "minutesAgo": "לפני {n} דק׳",
+  "hoursAgo": "לפני {n} שע׳"
 }
