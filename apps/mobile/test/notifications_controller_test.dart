@@ -92,6 +92,33 @@ void main() {
       expect(controller.unreadCount, 1);
     });
 
+    test('a refresh requested during a load waits for that load', () async {
+      final pending = Completer<Map<String, dynamic>>();
+      inbox.onFetch = () => pending.future;
+      controller.attach('u1');
+
+      var done = false;
+      final second = controller.refresh().then((_) => done = true);
+      await pumpEventQueue();
+      expect(done, isFalse, reason: 'must not report done before the data is in');
+      expect(inbox.fetchCalls, 1, reason: 'joins the running load, no second request');
+
+      pending.complete(payload([row('n1')]));
+      await second;
+
+      expect(idsOf(controller), ['n1']);
+    });
+
+    test('loads again after a load has finished', () async {
+      await attachAndLoad([row('n1')]);
+
+      inbox.onFetch = () async => payload([row('n2'), row('n1')]);
+      await controller.refresh();
+
+      expect(inbox.fetchCalls, 2);
+      expect(idsOf(controller), ['n2', 'n1']);
+    });
+
     test('does nothing while no one is signed in', () async {
       await controller.refresh();
 

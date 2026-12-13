@@ -64,7 +64,7 @@ class NotificationsController extends ChangeNotifier
   /// Bumped whenever the signed-in person changes, so an answer that was
   /// requested for someone else is recognised and dropped.
   int _generation = 0;
-  bool _refreshing = false;
+  Future<void>? _inFlight;
   Timer? _pollTimer;
   StreamSubscription<String>? _realtimeSub;
 
@@ -93,10 +93,22 @@ class NotificationsController extends ChangeNotifier
     refresh();
   }
 
-  Future<void> refresh() async {
-    if (_userId == null || _refreshing) return;
-    final generation = _generation;
-    _refreshing = true;
+  /// Loads the inbox. A call made while a load is already running joins that
+  /// load instead of starting another, so whoever awaits it gets fresh data.
+  Future<void> refresh() {
+    if (_userId == null) return Future.value();
+    final running = _inFlight;
+    if (running != null) return running;
+
+    late final Future<void> load;
+    load = _load(_generation).whenComplete(() {
+      // After sign-out or a switch, _inFlight belongs to someone else's load.
+      if (identical(_inFlight, load)) _inFlight = null;
+    });
+    return _inFlight = load;
+  }
+
+  Future<void> _load(int generation) async {
     try {
       final res = await _fetch();
       if (generation != _generation) return;
@@ -111,8 +123,6 @@ class NotificationsController extends ChangeNotifier
       notifyListeners();
     } catch (_) {
       // Keep showing what we last knew.
-    } finally {
-      if (generation == _generation) _refreshing = false;
     }
   }
 
@@ -148,7 +158,7 @@ class NotificationsController extends ChangeNotifier
 
   void _stop() {
     _generation++;
-    _refreshing = false;
+    _inFlight = null;
     _pollTimer?.cancel();
     _pollTimer = null;
     _realtimeSub?.cancel();
