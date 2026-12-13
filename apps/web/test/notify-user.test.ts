@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendWhatsApp } from "@/lib/notify";
 import {
   notifyUser,
+  WHATSAPP_REASON_MAX_LENGTH,
   WHATSAPP_TIMEOUT_MS,
   type NotifyUserInput,
 } from "@/lib/notify-user";
@@ -229,6 +230,54 @@ describe("notifyUser", () => {
 
     // Whoever switches this on in production needs the reason to act on it.
     expect(printed()).toContain("63016");
+    expect(printed()).not.toContain("548899656");
+  });
+
+  it.each([
+    [
+      "answers with a whole error page",
+      (page: string) =>
+        send.mockResolvedValue({ sent: false, provider: "waha", detail: page }),
+    ],
+    [
+      "throws a whole error page",
+      (page: string) => send.mockRejectedValue(new Error(page)),
+    ],
+  ])("logs only the start when the provider %s", async (_label, fail) => {
+    fail(`WAHA sendText 502: ${"<html>".repeat(1000)}END-OF-PAGE`);
+    seedRecipient();
+
+    await notifyUser(input());
+
+    expect(printed()).toContain("WAHA sendText 502");
+    expect(printed()).not.toContain("END-OF-PAGE");
+  });
+
+  it("does not leave half a phone number where the logged reason is cut", async () => {
+    // The number starts just before the cut; cutting first would keep its head.
+    const beforeCut = "x".repeat(WHATSAPP_REASON_MAX_LENGTH - 8);
+    send.mockResolvedValue({
+      sent: false,
+      provider: "waha",
+      detail: `${beforeCut}${PHONE} is not on WhatsApp`,
+    });
+    seedRecipient();
+
+    await notifyUser(input());
+
+    expect(printed()).toContain(beforeCut);
+    expect(printed()).not.toContain("97254");
+  });
+
+  it("says so when an opted-in person has no usable phone number", async () => {
+    seedRecipient({ phone_number: "0548899656" });
+
+    await notifyUser(input());
+
+    const [, , warn] = consoleSpies;
+    expect(send).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(printed()).toContain(U1);
     expect(printed()).not.toContain("548899656");
   });
 

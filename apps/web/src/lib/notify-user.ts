@@ -17,12 +17,21 @@ export interface NotifyUserInput {
   body: string;
   /** Machine-readable details the app uses to localize and to navigate. */
   data?: Record<string, unknown>;
-  /** Finished WhatsApp message. Omit to keep this notification in-app only. */
+  /**
+   * Finished WhatsApp message. Omit to keep this notification in-app only.
+   *
+   * People opted in under wording about ticket status updates
+   * (`settingsWhatsappUpdatesHint` in the app). Before a new type sets this,
+   * widen that wording: their consent does not cover more than it says.
+   */
   whatsappText?: string;
 }
 
 /** `sendWhatsApp` has no timeout of its own; never hold a request longer. */
 export const WHATSAPP_TIMEOUT_MS = 5000;
+
+/** A provider can answer with a whole error page; a log line needs its start. */
+export const WHATSAPP_REASON_MAX_LENGTH = 300;
 
 type UserRow = Record<string, unknown>;
 
@@ -40,6 +49,17 @@ function errorText(err: unknown): string {
 function redact(text: string, phone: string): string {
   const withoutPlus = phone.replace(/^\+/, "");
   return text.split(phone).join("[phone]").split(withoutPlus).join("[phone]");
+}
+
+/**
+ * Provider text made fit for a log line. The number is removed before the
+ * text is cut, so a number that straddles the cut cannot leave its head behind.
+ */
+function loggable(text: string, phone: string): string {
+  const safe = redact(text, phone);
+  return safe.length > WHATSAPP_REASON_MAX_LENGTH
+    ? `${safe.slice(0, WHATSAPP_REASON_MAX_LENGTH)}…`
+    : safe;
 }
 
 async function sendWithTimeout(phone: string, text: string) {
@@ -60,7 +80,14 @@ async function sendWhatsAppCopy(recipient: UserRow, input: NotifyUserInput) {
   if (!whatsappText || !recipient.whatsapp_opt_in_at) return;
 
   const phone = decryptUserRow(recipient).phone_number;
-  if (typeof phone !== "string" || !phone.startsWith("+")) return;
+  if (typeof phone !== "string" || !phone.startsWith("+")) {
+    // They asked for WhatsApp and will not get it; say so, without the number.
+    console.warn("[notifyUser] WhatsApp skipped: no usable phone number", {
+      userId,
+      type,
+    });
+    return;
+  }
 
   try {
     const result = await sendWithTimeout(phone, whatsappText);
@@ -85,17 +112,17 @@ async function sendWhatsAppCopy(recipient: UserRow, input: NotifyUserInput) {
       );
     } else {
       // The provider's reason is what makes a failure fixable; it can quote
-      // the recipient, so it goes through redact() first.
+      // the recipient and run long, so it goes through loggable() first.
       console.warn("[notifyUser] WhatsApp not sent", {
         ...outcome,
-        reason: redact(result.detail, phone),
+        reason: loggable(result.detail, phone),
       });
     }
   } catch (err) {
     console.error("[notifyUser] WhatsApp failed", {
       userId,
       type,
-      error: redact(errorText(err), phone),
+      error: loggable(errorText(err), phone),
     });
   }
 }
