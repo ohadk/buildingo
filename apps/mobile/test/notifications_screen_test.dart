@@ -137,6 +137,76 @@ void main() {
     await finish(tester, controller);
   });
 
+  group('the "new notification" bar', () {
+    const bar = SnackBar(
+      content: Text('new notification bar'),
+      duration: Duration(days: 1),
+    );
+
+    testWidgets('is dismissed when a notification is tapped', (tester) async {
+      // Otherwise whatever the next screen wants to say (for example "this
+      // ticket no longer exists") waits in line behind it.
+      rows = [ticketRow('n1')];
+      final controller = await pumpScreen(tester);
+      ScaffoldMessenger.of(
+        tester.element(find.byType(NotificationsScreen)),
+      ).showSnackBar(bar);
+      await tester.pumpAndSettle();
+      expect(find.text('new notification bar'), findsOneWidget);
+
+      await tester.tap(find.text('Ticket update: Leak n1'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('new notification bar'), findsNothing);
+
+      await finish(tester, controller);
+    });
+
+    testWidgets('is dismissed when the list is opened', (tester) async {
+      rows = [ticketRow('n1')];
+      final controller = NotificationsController(
+        fetch: () async => {'notifications': rows, 'unreadCount': 1},
+        markRead: (_) async => {'unreadCount': 0},
+      )..attach('u1');
+
+      // As in the app: the provider sits above the navigator, so a pushed
+      // screen can reach it.
+      await tester.pumpWidget(
+        ChangeNotifierProvider<NotificationsController>.value(
+          value: controller,
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(bar);
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const NotificationsScreen(),
+                      ),
+                    );
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ticket update: Leak n1'), findsOneWidget);
+      expect(find.text('new notification bar'), findsNothing);
+
+      await finish(tester, controller);
+    });
+  });
+
   testWidgets('tapping a notification without a ticket does nothing', (
     tester,
   ) async {

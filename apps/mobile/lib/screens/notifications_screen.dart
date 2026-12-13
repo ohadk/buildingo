@@ -33,8 +33,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _controller = context.read<NotificationsController>();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _syncAndMarkRead());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _dismissBar();
+      _syncAndMarkRead();
+    });
   }
+
+  /// The "new notification" bar has done its job once the list is open, and
+  /// only one bar shows at a time: left up, it would hold back whatever the
+  /// next screen needs to say (for example "this ticket no longer exists").
+  void _dismissBar() => ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
   Future<void> _syncAndMarkRead() async {
     _rememberUnread();
@@ -53,6 +62,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void _open(AppNotification n) {
     final ticketId = n.ticketId;
     if (ticketId == null) return;
+    // One may have arrived while the list was open.
+    _dismissBar();
     final open = widget.onOpenTicket;
     if (open != null) {
       open(context, ticketId);
