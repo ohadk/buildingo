@@ -17,6 +17,10 @@ function uuid() {
 function matchFilter(row: Row, column: string, op: string, value: unknown): boolean {
   const left = row[column];
   if (op === "eq") return left === value;
+  // Postgres: `NULL <> x` is not true, so rows with no value never match.
+  if (op === "neq") return left != null && left !== value;
+  // A column the fake never stored reads as NULL, like a nullable column.
+  if (op === "is") return value === null ? left == null : left === value;
   if (op === "gt") return String(left ?? "") > String(value ?? "");
   if (op === "gte") return String(left ?? "") >= String(value ?? "");
   if (op === "lt") return String(left ?? "") < String(value ?? "");
@@ -26,6 +30,23 @@ function matchFilter(row: Row, column: string, op: string, value: unknown): bool
 }
 
 type Filter = { column: string; op: string; value: unknown };
+
+/** Column defaults the real database applies, for the tables that have any. */
+function tableDefaults(table: string): Row {
+  if (table !== "users") return {};
+  return {
+    full_name: "",
+    num_occupants: 1,
+    lease_contract_path: null,
+    onboarded_at: null,
+    is_active: true,
+    building_id: null,
+    apartment_id: null,
+    role: "tenant",
+    account_status: "active",
+    deleted_at: null,
+  };
+}
 
 class QueryBuilder implements PromiseLike<{ data: unknown; error: null | { message: string } }> {
   private filters: Filter[] = [];
@@ -39,6 +60,7 @@ class QueryBuilder implements PromiseLike<{ data: unknown; error: null | { messa
   constructor(
     private readonly tables: Tables,
     private readonly table: string,
+    private readonly failures: Map<string, string>,
   ) {}
 
   select(clause = "*") {
@@ -60,6 +82,16 @@ class QueryBuilder implements PromiseLike<{ data: unknown; error: null | { messa
 
   eq(column: string, value: unknown) {
     this.filters.push({ column, op: "eq", value });
+    return this;
+  }
+
+  neq(column: string, value: unknown) {
+    this.filters.push({ column, op: "neq", value });
+    return this;
+  }
+
+  is(column: string, value: null | boolean) {
+    this.filters.push({ column, op: "is", value });
     return this;
   }
 
@@ -127,26 +159,16 @@ class QueryBuilder implements PromiseLike<{ data: unknown; error: null | { messa
   }
 
   private run(): { data: unknown; error: null | { message: string } } {
+    const failure = this.failures.get(this.table);
+    if (failure !== undefined) return { data: null, error: { message: failure } };
+
     if (!this.tables[this.table]) this.tables[this.table] = [];
 
     if (this.mutate === "insert") {
       const rows = Array.isArray(this.payload) ? this.payload : [this.payload!];
       const inserted = rows.map((r) => {
-        const defaults =
-          this.table === "users"
-            ? {
-                full_name: "",
-                num_occupants: 1,
-                lease_contract_path: null,
-                onboarded_at: null,
-                is_active: true,
-                building_id: null,
-                apartment_id: null,
-                role: "tenant",
-              }
-            : {};
         const row = {
-          ...defaults,
+          ...tableDefaults(this.table),
           id: (r.id as string) ?? uuid(),
           created_at: new Date().toISOString(),
           ...r,
@@ -222,14 +244,25 @@ function emptyTables(): Tables {
 
 class MemoryDb {
   private tables: Tables = emptyTables();
+  private failures = new Map<string, string>();
 
   reset() {
     this.tables = emptyTables();
+    this.failures.clear();
+  }
+
+  /**
+   * Every query on `table` answers with this error until reset() — stands in
+   * for a missing table or a database outage.
+   */
+  failTable(table: string, message: string) {
+    this.failures.set(table, message);
   }
 
   seed<T extends Row>(table: string, rows: T[]): T[] {
     if (!this.tables[table]) this.tables[table] = [];
     const withIds = rows.map((r) => ({
+      ...tableDefaults(table),
       id: (r.id as string) ?? uuid(),
       created_at: (r.created_at as string) ?? new Date().toISOString(),
       ...r,
@@ -244,7 +277,7 @@ class MemoryDb {
 
   client() {
     return {
-      from: (table: string) => new QueryBuilder(this.tables, table),
+      from: (table: string) => new QueryBuilder(this.tables, table, this.failures),
     };
   }
 }
