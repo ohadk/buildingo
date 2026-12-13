@@ -2688,4 +2688,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String hoursAgo(String n) {
     return '$n h ago';
   }
+
+  @override
+  String get settingsWhatsappSection => 'WhatsApp';
+
+  @override
+  String get settingsWhatsappUpdates => 'WhatsApp updates';
+
+  @override
+  String get settingsWhatsappUpdatesHint =>
+      'A WhatsApp message when the status of your ticket changes';
+
+  @override
+  String get settingsWhatsappSaveFailed => 'Couldn\'t save. Try again.';
 }

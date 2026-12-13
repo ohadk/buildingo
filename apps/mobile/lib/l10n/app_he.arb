@@ -833,5 +833,9 @@
   "notificationTicketGone": "הקריאה הזו כבר לא קיימת",
   "timeJustNow": "עכשיו",
   "minutesAgo": "לפני {n} דק׳",
-  "hoursAgo": "לפני {n} שע׳"
+  "hoursAgo": "לפני {n} שע׳",
+  "settingsWhatsappSection": "וואטסאפ",
+  "settingsWhatsappUpdates": "עדכונים בוואטסאפ",
+  "settingsWhatsappUpdatesHint": "הודעת וואטסאפ כשסטטוס של קריאה שלכם משתנה",
+  "settingsWhatsappSaveFailed": "לא הצלחנו לשמור. נסו שוב."
 }

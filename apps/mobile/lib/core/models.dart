@@ -18,6 +18,9 @@ class AppUser {
   /// Short-lived signed URL for the profile picture (null when unset).
   final String? avatarUrl;
 
+  /// Whether the user agreed to get WhatsApp copies of notifications.
+  final bool whatsappOptIn;
+
   AppUser.fromJson(Map<String, dynamic> j)
     : id = j['id'],
       phoneNumber = j['phone_number'],
@@ -33,7 +36,8 @@ class AppUser {
       accountStatus = (j['account_status'] as String?) ??
           ((j['is_active'] == false) ? 'suspended' : 'active'),
       statusReason = j['status_reason'] as String?,
-      avatarUrl = j['avatar_url'];
+      avatarUrl = j['avatar_url'],
+      whatsappOptIn = j['whatsapp_opt_in_at'] != null;
 
   bool get isVaad => role == 'vaad';
   bool get needsOnboarding => onboardedAt == null && role != 'super_admin';

@@ -4896,6 +4896,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n} h ago'**
   String hoursAgo(String n);
+
+  /// No description provided for @settingsWhatsappSection.
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp'**
+  String get settingsWhatsappSection;
+
+  /// No description provided for @settingsWhatsappUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp updates'**
+  String get settingsWhatsappUpdates;
+
+  /// No description provided for @settingsWhatsappUpdatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A WhatsApp message when the status of your ticket changes'**
+  String get settingsWhatsappUpdatesHint;
+
+  /// No description provided for @settingsWhatsappSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save. Try again.'**
+  String get settingsWhatsappSaveFailed;
 }
 
 class _AppLocalizationsDelegate

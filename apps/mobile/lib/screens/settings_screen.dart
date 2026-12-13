@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/api_client.dart';
 import '../core/push_permission.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../core/user_preferences.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_version_label.dart';
+import '../widgets/whatsapp_opt_in_card.dart';
 
 /// Personal settings: notification preferences + privacy + account deletion.
 class SettingsScreen extends StatefulWidget {
@@ -24,10 +26,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _loading = true;
   bool _deleting = false;
 
+  /// The WhatsApp section is shown only while the server can actually send
+  /// WhatsApp messages — never offer a switch that delivers nothing.
+  bool _whatsappAvailable = false;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadWhatsappAvailability();
+  }
+
+  /// Separate from [_load] so the screen never waits on the network to open.
+  Future<void> _loadWhatsappAvailability() async {
+    final available = await ApiClient.whatsappNotificationsEnabled();
+    if (!mounted || !available) return;
+    setState(() => _whatsappAvailable = true);
   }
 
   Future<void> _load() async {
@@ -96,6 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final prefs = _prefs;
+    final session = context.watch<SessionController>();
 
     return Scaffold(
       backgroundColor: DiraColors.cream,
@@ -194,6 +209,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
+                if (_whatsappAvailable) ...[
+                  const SizedBox(height: 28),
+                  Text(
+                    l10n.settingsWhatsappSection,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: DiraColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _PrefCard(
+                    children: [
+                      // Saved on the server, and unrelated to push: it must
+                      // not go through _onNotifyChanged, which raises the
+                      // iOS push-permission prompt.
+                      WhatsappOptInCard(
+                        value: session.user?.whatsappOptIn ?? false,
+                        onChanged: session.setWhatsappNotifications,
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 28),
                 Text(
                   l10n.settingsPrivacySection,

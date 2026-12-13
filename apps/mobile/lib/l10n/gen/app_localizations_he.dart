@@ -2659,4 +2659,17 @@ class AppLocalizationsHe extends AppLocalizations {
   String hoursAgo(String n) {
     return 'לפני $n שע׳';
   }
+
+  @override
+  String get settingsWhatsappSection => 'וואטסאפ';
+
+  @override
+  String get settingsWhatsappUpdates => 'עדכונים בוואטסאפ';
+
+  @override
+  String get settingsWhatsappUpdatesHint =>
+      'הודעת וואטסאפ כשסטטוס של קריאה שלכם משתנה';
+
+  @override
+  String get settingsWhatsappSaveFailed => 'לא הצלחנו לשמור. נסו שוב.';
 }

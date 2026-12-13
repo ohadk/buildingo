@@ -166,6 +166,13 @@ class SessionController extends ChangeNotifier {
     await refreshMe();
   }
 
+  /// Opt in to (or out of) WhatsApp copies of notifications. The choice is
+  /// stored on the server, which is what decides who gets a message.
+  Future<void> setWhatsappNotifications(bool enabled) async {
+    await api.patch('/api/auth/me', {'whatsappNotifications': enabled});
+    await refreshMe();
+  }
+
   /// Uploads a new profile picture and refreshes the signed URL.
   Future<void> uploadAvatar(List<int> bytes, String filename) async {
     await api.uploadFile('/api/profile/avatar', bytes: bytes, filename: filename);

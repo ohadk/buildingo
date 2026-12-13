@@ -985,5 +985,9 @@
   "minutesAgo": "{n} min ago",
   "@minutesAgo": {"placeholders": {"n": {"type": "String"}}},
   "hoursAgo": "{n} h ago",
-  "@hoursAgo": {"placeholders": {"n": {"type": "String"}}}
+  "@hoursAgo": {"placeholders": {"n": {"type": "String"}}},
+  "settingsWhatsappSection": "WhatsApp",
+  "settingsWhatsappUpdates": "WhatsApp updates",
+  "settingsWhatsappUpdatesHint": "A WhatsApp message when the status of your ticket changes",
+  "settingsWhatsappSaveFailed": "Couldn't save. Try again."
 }
