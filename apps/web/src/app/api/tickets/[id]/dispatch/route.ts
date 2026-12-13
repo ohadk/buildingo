@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError, requireRole, withErrorHandling } from "@/lib/auth/session";
 import { logAudit } from "@/lib/audit";
+import { notifyTicketStatusChanged } from "@/lib/notify-ticket";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { runVendorDispatchAgent } from "@/lib/agent/dispatch";
 import type { Apartment, Building, Ticket, VendorAgent } from "@/lib/types";
@@ -50,6 +51,15 @@ export const POST = withErrorHandling(
       label: "Approved by Vaad",
       detail: `Dispatching AI agent to ${vendor.vendor_name}`,
       actor: user.id,
+    });
+    // Once, here: the reporter hears about the approval whether or not the
+    // agent then succeeds. The later move to in_progress is the same stage
+    // to them, so it gets no second notification.
+    await notifyTicketStatusChanged({
+      ticket,
+      previousStatus: ticket.status,
+      nextStatus: "approved",
+      actorId: user.id,
     });
 
     await logAudit({
