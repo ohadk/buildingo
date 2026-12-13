@@ -4,11 +4,22 @@ import 'api_client.dart';
 import 'models.dart';
 import 'realtime.dart';
 
+typedef ApiPatch =
+    Future<Map<String, dynamic>> Function(
+      String path,
+      Map<String, dynamic> body,
+    );
+
 /// App-level session state layered on top of Firebase Auth: after OTP
 /// sign-in it exchanges the ID token with the backend (which creates or
 /// fetches the Supabase `users` row and consumes pending invitations),
 /// then keeps the profile + building context in memory.
 class SessionController extends ChangeNotifier {
+  /// [patch] replaces the PATCH call in tests; the app uses the real API.
+  SessionController({ApiPatch? patch}) : _patch = patch ?? api.patch;
+
+  final ApiPatch _patch;
+
   AppUser? user;
   Building? building;
   Apartment? apartment;
@@ -169,8 +180,14 @@ class SessionController extends ChangeNotifier {
   /// Opt in to (or out of) WhatsApp copies of notifications. The choice is
   /// stored on the server, which is what decides who gets a message.
   Future<void> setWhatsappNotifications(bool enabled) async {
-    await api.patch('/api/auth/me', {'whatsappNotifications': enabled});
-    await refreshMe();
+    final res = await _patch('/api/auth/me', {
+      'whatsappNotifications': enabled,
+    });
+    // The save answers with the saved profile. Asking the server again would
+    // add a request that can fail on its own — and then a choice the server
+    // did record would look unsaved here.
+    user = AppUser.fromJson(res['user'] as Map<String, dynamic>);
+    notifyListeners();
   }
 
   /// Uploads a new profile picture and refreshes the signed URL.
