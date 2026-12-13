@@ -6,10 +6,13 @@ import 'package:provider/provider.dart';
 import '../core/api_client.dart';
 import '../core/announcement_categories.dart';
 import '../core/models.dart';
+import '../core/notification_text.dart';
+import '../core/notifications_controller.dart';
 import '../core/realtime.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../l10n/l10n.dart';
+import '../widgets/notification_bell.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/pending_ticket_card.dart';
 import '../core/tickets_controller.dart';
@@ -19,6 +22,7 @@ import 'building_settings_screen.dart';
 import 'documents_screen.dart';
 import 'maintenance_screen.dart';
 import 'meetings_screen.dart';
+import 'notifications_screen.dart';
 import 'profile_screen.dart';
 import 'schedule_screen.dart';
 import 'settings_screen.dart';
@@ -53,6 +57,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _joinRequestBaselineReady = false;
   TicketsController? _ticketsInbox;
   int _lastPendingCount = 0;
+  StreamSubscription<AppNotification>? _arrivalsSub;
 
   @override
   void initState() {
@@ -80,7 +85,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       _ticketsInbox = context.read<TicketsController>();
       _ticketsInbox!.addListener(_onPendingTicketsChanged);
+      // A notification that arrives while the app is open gets a floating bar.
+      _arrivalsSub = context
+          .read<NotificationsController>()
+          .arrivals
+          .listen(_showArrival);
     });
+  }
+
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()),
+    );
+  }
+
+  void _showArrival(AppNotification notification) {
+    if (!mounted) return;
+    final l10n = context.l10n;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: DiraColors.brickDark,
+        duration: const Duration(seconds: 5),
+        content: Text(
+          notificationText(l10n, notification).title,
+          style: const TextStyle(color: Colors.white),
+        ),
+        action: SnackBarAction(
+          label: l10n.notificationsTitle,
+          textColor: Colors.white,
+          onPressed: _openNotifications,
+        ),
+      ),
+    );
   }
 
   void _onPendingTicketsChanged() {
@@ -97,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticketsInbox?.removeListener(_onPendingTicketsChanged);
+    _arrivalsSub?.cancel();
     _realtimeSub?.cancel();
     _pollTimer?.cancel();
     super.dispose();
@@ -585,6 +624,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   l10n.hello(firstName),
                   style: heading(fontSize: 26, color: DiraColors.brickDeep),
                 ),
+              ),
+              NotificationBell(
+                unreadCount: context
+                    .watch<NotificationsController>()
+                    .unreadCount,
+                onPressed: _openNotifications,
               ),
               IconButton(
                 tooltip: l10n.menu,
