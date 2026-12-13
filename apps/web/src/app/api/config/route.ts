@@ -25,5 +25,7 @@ export async function GET() {
     publicWebUrl,
     /** Smart store link: /app detects iOS vs Android. */
     appDownloadUrl: `${publicWebUrl}/app`,
+    /** The app hides its WhatsApp-updates toggle while the server cannot send. */
+    whatsappNotificationsEnabled: env.whatsappNotificationsEnabled,
   });
 }

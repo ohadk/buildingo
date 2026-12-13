@@ -82,6 +82,16 @@ export const env = {
       return process.env.WAHA_WEBHOOK_SECRET || null;
     },
   },
+  /**
+   * Master switch for WhatsApp copies of in-app notifications. Off unless
+   * set to "true": free-text WhatsApp only reaches people once the deployment
+   * has a transport that accepts it (WAHA), so the default must be silent.
+   */
+  get whatsappNotificationsEnabled() {
+    return (
+      process.env.WHATSAPP_NOTIFICATIONS_ENABLED?.trim().toLowerCase() === "true"
+    );
+  },
   /** Public origin for webhooks + shareable join links. */
   get publicWebUrl() {
     const raw = process.env.PUBLIC_WEB_URL?.replace(/\/$/, "") || null;
