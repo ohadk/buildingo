@@ -5,14 +5,18 @@ import 'package:dira_mobile/core/notifications_controller.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Map<String, dynamic> row(String id, {bool read = false}) => {
+Map<String, dynamic> row(
+  String id, {
+  bool read = false,
+  String createdAt = '2026-12-13T10:00:00Z',
+}) => {
   'id': id,
   'type': 'ticket_status_changed',
   'title': 'כותרת $id',
   'body': 'גוף',
   'data': {'ticket_id': 't-$id'},
   'read_at': read ? '2026-12-13T11:00:00Z' : null,
-  'created_at': '2026-12-13T10:00:00Z',
+  'created_at': createdAt,
 };
 
 Map<String, dynamic> payload(List<Map<String, dynamic>> rows, {int? unread}) => {
@@ -23,9 +27,10 @@ Map<String, dynamic> payload(List<Map<String, dynamic>> rows, {int? unread}) => 
 /// Stands in for the two API calls; counts calls and lets a test script answers.
 class FakeInbox {
   int fetchCalls = 0;
-  final List<List<String>?> markReadCalls = [];
+  /// The "up to" time of each mark-read call.
+  final List<DateTime> markReadCalls = [];
   Future<Map<String, dynamic>> Function() onFetch = () async => payload([]);
-  Future<Map<String, dynamic>> Function(List<String>? ids) onMarkRead =
+  Future<Map<String, dynamic>> Function(DateTime upTo) onMarkRead =
       (_) async => {'unreadCount': 0};
 
   Future<Map<String, dynamic>> fetch() {
@@ -33,9 +38,9 @@ class FakeInbox {
     return onFetch();
   }
 
-  Future<Map<String, dynamic>> markRead(List<String>? ids) {
-    markReadCalls.add(ids);
-    return onMarkRead(ids);
+  Future<Map<String, dynamic>> markRead(DateTime upTo) {
+    markReadCalls.add(upTo);
+    return onMarkRead(upTo);
   }
 
   NotificationsController controller() =>
@@ -141,9 +146,42 @@ void main() {
 
       await controller.markAllRead();
 
-      expect(inbox.markReadCalls, [null]);
+      expect(inbox.markReadCalls, hasLength(1));
       expect(controller.unreadCount, 0);
       expect(controller.items.every((n) => !n.isUnread), isTrue);
+    });
+
+    test('asks the server to mark only up to the newest one shown', () async {
+      await attachAndLoad([
+        row('n2', createdAt: '2026-12-13T12:30:00.123456Z'),
+        row('n1', createdAt: '2026-12-13T09:00:00Z'),
+      ]);
+
+      await controller.markAllRead();
+
+      expect(inbox.markReadCalls, [
+        DateTime.parse('2026-12-13T12:30:00.123456Z'),
+      ]);
+    });
+
+    test('one that arrives while marking stays unread', () async {
+      await attachAndLoad([row('n1', createdAt: '2026-12-13T09:00:00Z')]);
+      // While the mark-read call is on its way, a poll brings a newer row.
+      inbox.onMarkRead = (_) async {
+        inbox.onFetch = () async => payload([
+          row('n2', createdAt: '2026-12-13T09:00:05Z'),
+          row('n1', createdAt: '2026-12-13T09:00:00Z'),
+        ]);
+        await controller.refresh();
+        return {'unreadCount': 1};
+      };
+
+      await controller.markAllRead();
+
+      final byId = {for (final n in controller.items) n.id: n};
+      expect(byId['n1']!.isUnread, isFalse);
+      expect(byId['n2']!.isUnread, isTrue, reason: 'never shown as read');
+      expect(controller.unreadCount, 1);
     });
 
     test('a failed call keeps the state', () async {

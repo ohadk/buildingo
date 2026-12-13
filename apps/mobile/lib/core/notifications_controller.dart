@@ -7,8 +7,9 @@ import 'models.dart';
 import 'realtime.dart';
 
 typedef NotificationsFetch = Future<Map<String, dynamic>> Function();
+/// Marks as read everything created at or before [upTo].
 typedef NotificationsMarkRead =
-    Future<Map<String, dynamic>> Function(List<String>? ids);
+    Future<Map<String, dynamic>> Function(DateTime upTo);
 
 /// Who the bell belongs to right now, or null when it must stay empty:
 /// signed out, not in a building yet, or frozen behind the blocked screen.
@@ -41,8 +42,10 @@ class NotificationsController extends ChangeNotifier
   static Future<Map<String, dynamic>> _defaultFetch() =>
       api.get('/api/notifications');
 
-  static Future<Map<String, dynamic>> _defaultMarkRead(List<String>? ids) =>
-      api.post('/api/notifications/read', {'ids': ?ids});
+  static Future<Map<String, dynamic>> _defaultMarkRead(DateTime upTo) => api
+      .post('/api/notifications/read', {
+        'upTo': upTo.toUtc().toIso8601String(),
+      });
 
   final NotificationsFetch _fetch;
   final NotificationsMarkRead _markRead;
@@ -126,14 +129,23 @@ class NotificationsController extends ChangeNotifier
     }
   }
 
+  /// Marks what is on screen as read — and only that. A notification that
+  /// reaches the server after this list was loaded stays unread until it has
+  /// actually been shown, so the cut-off is the newest one we hold.
   Future<void> markAllRead() async {
-    if (_userId == null || _unreadCount == 0) return;
+    if (_userId == null || _unreadCount == 0 || _items.isEmpty) return;
     final generation = _generation;
+    final newestShown = _items
+        .map((n) => n.createdAt)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
     try {
-      final res = await _markRead(null);
+      final res = await _markRead(newestShown);
       if (generation != _generation) return;
       final now = DateTime.now();
-      _items = _items.map((n) => n.markedRead(now)).toList();
+      // A poll may have brought newer rows while the call was on its way.
+      _items = _items
+          .map((n) => n.createdAt.isAfter(newestShown) ? n : n.markedRead(now))
+          .toList();
       _unreadCount = (res['unreadCount'] as num?)?.toInt() ?? 0;
       notifyListeners();
     } catch (_) {

@@ -31,7 +31,7 @@ Map<String, dynamic> unknownRow(String id) => {
 
 void main() {
   late List<Map<String, dynamic>> rows;
-  late List<List<String>?> markReadCalls;
+  late List<DateTime> markReadCalls;
   late List<String> openedTickets;
 
   setUp(() {
@@ -47,8 +47,8 @@ void main() {
         'notifications': rows,
         'unreadCount': rows.where((r) => r['read_at'] == null).length,
       },
-      markRead: (ids) async {
-        markReadCalls.add(ids);
+      markRead: (upTo) async {
+        markReadCalls.add(upTo);
         return {'unreadCount': 0};
       },
     )..attach('u1');
@@ -99,7 +99,7 @@ void main() {
     expect(find.text('Ticket update: Leak n1'), findsOneWidget);
     expect(find.text('Ticket update: Leak n2'), findsOneWidget);
     expect(find.text('Status changed to “In progress”'), findsNWidgets(2));
-    expect(markReadCalls, [null]);
+    expect(markReadCalls, [DateTime.parse('2026-12-13T10:00:00Z')]);
     expect(controller.unreadCount, 0);
 
     await finish(tester, controller);
