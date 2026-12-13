@@ -74,8 +74,15 @@ async function sendWhatsAppCopy(recipient: UserRow, input: NotifyUserInput) {
     }
     // `result.detail` names the phone number, so only the outcome is logged.
     const outcome = { userId, type, sent: result.sent, provider: result.provider };
-    if (result.sent) {
+    if (result.sent && result.provider === "waha") {
       console.log("[notifyUser] WhatsApp sent", outcome);
+    } else if (result.sent) {
+      // WAHA failed and sendWhatsApp fell back to Twilio, which accepts free
+      // text and drops it afterwards outside WhatsApp's 24-hour window.
+      console.warn(
+        "[notifyUser] WhatsApp not sent by WAHA; the fallback accepted it but delivery is unlikely",
+        outcome,
+      );
     } else {
       // The provider's reason is what makes a failure fixable; it can quote
       // the recipient, so it goes through redact() first.

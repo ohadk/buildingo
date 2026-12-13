@@ -101,6 +101,8 @@ describe("ticket status change → reporter notification", () => {
 
   afterEach(() => {
     delete process.env.WHATSAPP_NOTIFICATIONS_ENABLED;
+    delete process.env.WAHA_URL;
+    delete process.env.WAHA_API_KEY;
     vi.restoreAllMocks();
   });
 
@@ -212,6 +214,8 @@ describe("ticket status change → reporter notification", () => {
 
   it("sends the WhatsApp copy with the building, the title and the status", async () => {
     process.env.WHATSAPP_NOTIFICATIONS_ENABLED = "true";
+    process.env.WAHA_URL = "https://waha.test";
+    process.env.WAHA_API_KEY = "test-key";
     send.mockResolvedValue({ sent: true, provider: "waha", detail: "ok" });
     seedWorld({ tenant: { whatsapp_opt_in_at: "2026-12-01T00:00:00.000Z" } });
 

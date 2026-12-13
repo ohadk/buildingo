@@ -51,6 +51,8 @@ describe("notifyUser", () => {
 
   beforeEach(() => {
     process.env.WHATSAPP_NOTIFICATIONS_ENABLED = "true";
+    process.env.WAHA_URL = "https://waha.test";
+    process.env.WAHA_API_KEY = "test-key";
     send.mockResolvedValue({
       sent: true,
       provider: "waha",
@@ -63,6 +65,8 @@ describe("notifyUser", () => {
 
   afterEach(() => {
     delete process.env.WHATSAPP_NOTIFICATIONS_ENABLED;
+    delete process.env.WAHA_URL;
+    delete process.env.WAHA_API_KEY;
     delete process.env.PII_SECRET_KEY;
     vi.restoreAllMocks();
   });
@@ -110,6 +114,15 @@ describe("notifyUser", () => {
 
   it("keeps WhatsApp silent while the server switch is off", async () => {
     process.env.WHATSAPP_NOTIFICATIONS_ENABLED = "false";
+    seedRecipient();
+    await notifyUser(input());
+
+    expect(inbox()).toHaveLength(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps WhatsApp silent when the switch is on but WAHA is not configured", async () => {
+    delete process.env.WAHA_URL;
     seedRecipient();
     await notifyUser(input());
 
@@ -216,6 +229,25 @@ describe("notifyUser", () => {
 
     // Whoever switches this on in production needs the reason to act on it.
     expect(printed()).toContain("63016");
+    expect(printed()).not.toContain("548899656");
+  });
+
+  it("warns, and does not report success, when Twilio carried the message", async () => {
+    // WAHA failed and sendWhatsApp fell back. Twilio accepts free text and
+    // drops it later, so "sent" from Twilio is not a delivery.
+    send.mockResolvedValue({
+      sent: true,
+      provider: "twilio-whatsapp",
+      detail: `WhatsApp sent to ${PHONE}`,
+    });
+    seedRecipient();
+
+    await notifyUser(input());
+
+    const [log, , warn] = consoleSpies;
+    expect(log).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(printed()).toContain("twilio-whatsapp");
     expect(printed()).not.toContain("548899656");
   });
 

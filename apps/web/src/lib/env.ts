@@ -83,14 +83,17 @@ export const env = {
     },
   },
   /**
-   * Master switch for WhatsApp copies of in-app notifications. Off unless
-   * set to "true": free-text WhatsApp only reaches people once the deployment
-   * has a transport that accepts it (WAHA), so the default must be silent.
+   * Whether WhatsApp copies of in-app notifications are sent, and whether the
+   * app shows its WhatsApp toggle. Needs the switch set to "true" AND WAHA
+   * configured: these messages are free text, which only WAHA delivers.
+   * Twilio accepts a free-text WhatsApp and drops it afterwards unless the
+   * person wrote to the business in the last 24 hours (error 63016), so a
+   * Twilio-only deployment stays silent whatever the switch says.
    */
-  get whatsappNotificationsEnabled() {
-    return (
-      process.env.WHATSAPP_NOTIFICATIONS_ENABLED?.trim().toLowerCase() === "true"
-    );
+  get whatsappNotificationsEnabled(): boolean {
+    const switchedOn =
+      process.env.WHATSAPP_NOTIFICATIONS_ENABLED?.trim().toLowerCase() === "true";
+    return switchedOn && Boolean(env.waha.url && env.waha.apiKey);
   },
   /** Public origin for webhooks + shareable join links. */
   get publicWebUrl() {

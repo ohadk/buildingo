@@ -59,9 +59,10 @@ env:
   - variable: TWILIO_PAYMENT_TEMPLATE_SID
     value: HX807725b66798d33aed376c31cefdd9b1
     availability: [ RUNTIME ]
-  # WhatsApp copies of in-app notifications. Leave off until production can
-  # deliver free-text WhatsApp (WAHA connected): Twilio only accepts the
-  # approved OTP template above. While off, the app hides its WhatsApp toggle.
+  # WhatsApp copies of in-app notifications. Has no effect until WAHA_URL and
+  # WAHA_API_KEY are set here too: these are free-text messages, and Twilio
+  # only delivers the approved OTP template above (it accepts free text, then
+  # drops it). While off, the app hides its WhatsApp toggle.
   # - variable: WHATSAPP_NOTIFICATIONS_ENABLED
   #   value: "true"
   #   availability: [ RUNTIME ]
