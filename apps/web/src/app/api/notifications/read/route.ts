@@ -14,15 +14,26 @@ const bodySchema = z.object({
  * POST /api/notifications/read — mark the caller's notifications as read.
  * No `ids` means all of them; an empty list means none.
  *
- * The app sends `upTo` = the newest notification it is showing, so that one
- * which reached the server after its list was loaded is not marked read
- * before the person has seen it.
+ * The app sends `upTo` = the `created_at` of the newest notification it is
+ * showing, so that one which reached the server after its list was loaded is
+ * not marked read before the person has seen it. The comparison is exact: a
+ * client must send that timestamp back unrounded, or its newest row stays
+ * unread.
  */
 export const POST = withErrorHandling(async (req: NextRequest) => {
   const user = await getCurrentUser(req);
 
-  // The app sends no body at all to mean "everything".
-  const raw = await req.json().catch(() => ({}));
+  // No body means "everything". A body that is there but cannot be read is a
+  // client bug, and must not be taken for "everything".
+  const text = await req.text();
+  let raw: unknown = {};
+  if (text.trim() !== "") {
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      throw new ApiError(400, "Invalid body");
+    }
+  }
   const parsed = bodySchema.safeParse(raw ?? {});
   if (!parsed.success) throw new ApiError(400, "Invalid body");
   const { ids, upTo } = parsed.data;

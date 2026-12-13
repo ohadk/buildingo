@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/notifications/route";
 import { POST as READ } from "@/app/api/notifications/read/route";
@@ -216,6 +217,26 @@ describe("POST /api/notifications/read", () => {
 
     expect(res.status).toBe(400);
     expect(readAtOf(N1)).toBeNull();
+  });
+
+  it("answers 400, and marks nothing, for a body that is not JSON", async () => {
+    seedWorld();
+
+    // Sent raw: the shared helper always produces valid JSON.
+    const res = await READ(
+      new NextRequest("http://localhost/api/notifications/read", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${asA()}`,
+          "Content-Type": "application/json",
+        },
+        body: '{"upTo": "2026-12-01T10:00',
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    expect(readAtOf(N1)).toBeNull();
+    expect(readAtOf(N2)).toBeNull();
   });
 
   it("requires sign-in", async () => {
