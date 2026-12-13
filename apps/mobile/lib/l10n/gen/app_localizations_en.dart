@@ -2649,4 +2649,56 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get allYear => 'Whole year';
+
+  @override
+  String get notificationsTitle => 'Notifications';
+
+  @override
+  String get notificationsEmpty => 'No notifications yet';
+
+  @override
+  String get notificationsEmptyHint =>
+      'Updates on your tickets will appear here';
+
+  @override
+  String notifTicketStatusTitle(String title) {
+    return 'Ticket update: $title';
+  }
+
+  @override
+  String notifTicketStatusBody(String status) {
+    return 'Status changed to “$status”';
+  }
+
+  @override
+  String get statusRejected => 'Rejected';
+
+  @override
+  String get notificationTicketGone => 'This ticket no longer exists';
+
+  @override
+  String get timeJustNow => 'Just now';
+
+  @override
+  String minutesAgo(String n) {
+    return '$n min ago';
+  }
+
+  @override
+  String hoursAgo(String n) {
+    return '$n h ago';
+  }
+
+  @override
+  String get settingsWhatsappSection => 'WhatsApp';
+
+  @override
+  String get settingsWhatsappUpdates => 'WhatsApp updates';
+
+  @override
+  String get settingsWhatsappUpdatesHint =>
+      'A WhatsApp message when the status of your ticket changes';
+
+  @override
+  String get settingsWhatsappSaveFailed => 'Couldn\'t save. Try again.';
 }

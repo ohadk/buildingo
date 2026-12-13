@@ -19,7 +19,11 @@ import '../widgets/ticket_photo.dart';
 import '../widgets/vault_file_viewer.dart';
 
 class MaintenanceScreen extends StatefulWidget {
-  const MaintenanceScreen({super.key});
+  const MaintenanceScreen({super.key, this.initialTicketId});
+
+  /// Open this ticket's details as soon as the list has loaded — set when
+  /// arriving from a notification.
+  final String? initialTicketId;
 
   @override
   State<MaintenanceScreen> createState() => _MaintenanceScreenState();
@@ -34,6 +38,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
   /// Optimistic status while PATCH is in flight.
   final Map<String, String> _statusOverrides = {};
   final Set<String> _statusSaving = {};
+  bool _initialTicketHandled = false;
 
   @override
   void initState() {
@@ -73,6 +78,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
           return match == null || match.status == status;
         });
       });
+      _openInitialTicketOnce();
     } on ApiException catch (e) {
       if (mounted && !silent) {
         setState(() {
@@ -81,6 +87,23 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
         });
       }
     }
+  }
+
+  /// After the first successful load, show the ticket we were asked to open —
+  /// or say that it is gone (deleted since the notification was sent).
+  void _openInitialTicketOnce() {
+    final id = widget.initialTicketId;
+    if (id == null || _initialTicketHandled) return;
+    _initialTicketHandled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ticket = _tickets.where((t) => t.id == id).firstOrNull;
+      if (ticket == null) {
+        _snack(context.l10n.notificationTicketGone);
+      } else {
+        _openTicketDetail(ticket);
+      }
+    });
   }
 
   Future<void> _approveAndDispatch(Ticket ticket) async {

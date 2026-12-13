@@ -9,6 +9,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'core/deep_links.dart';
+import 'core/notifications_controller.dart';
 import 'core/push_permission.dart';
 import 'core/realtime.dart';
 import 'core/session.dart';
@@ -86,6 +87,25 @@ class DiraApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => SessionController()),
         ChangeNotifierProvider(create: (_) => TicketsController()),
+        // The inbox follows the session: it fills on sign-in and empties on
+        // sign-out. Wired through a listener, not a ProxyProvider — a proxy
+        // would call attach() during build, and attach() notifies listeners.
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (context) {
+            final session = context.read<SessionController>();
+            final notifications = NotificationsController();
+            session.addListener(
+              () => notifications.attach(
+                notificationsUserId(
+                  user: session.user,
+                  blockedReason: session.blockedReason,
+                ),
+              ),
+            );
+            return notifications;
+          },
+        ),
         ChangeNotifierProvider.value(value: localeController),
         ChangeNotifierProvider.value(value: deepLinks),
       ],

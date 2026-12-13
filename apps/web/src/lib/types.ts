@@ -24,6 +24,8 @@ export interface AppUser {
   status_changed_at?: string | null;
   /** Soft-delete timestamp when account_status is deleted. */
   deleted_at?: string | null;
+  /** When the user agreed to WhatsApp notifications; null/absent = off. */
+  whatsapp_opt_in_at?: string | null;
 }
 
 export type FeeMethod = "fixed" | "per_sqm";

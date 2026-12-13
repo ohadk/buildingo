@@ -122,6 +122,23 @@ class ApiClient {
     return '$origin/app';
   }
 
+  static bool? _whatsappNotificationsEnabled;
+
+  /// Whether the server can send WhatsApp copies of notifications right now
+  /// ([/api/config]). Remembered after the first answer; when the server
+  /// cannot be reached this is `false` and is asked again next time.
+  static Future<bool> whatsappNotificationsEnabled() async {
+    final known = _whatsappNotificationsEnabled;
+    if (known != null) return known;
+    try {
+      final cfg = await api.get('/api/config');
+      return _whatsappNotificationsEnabled =
+          cfg['whatsappNotificationsEnabled'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Map<String, String>> _headers({bool json = true}) async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     return {

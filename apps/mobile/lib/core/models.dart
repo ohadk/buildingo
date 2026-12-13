@@ -18,6 +18,9 @@ class AppUser {
   /// Short-lived signed URL for the profile picture (null when unset).
   final String? avatarUrl;
 
+  /// Whether the user agreed to get WhatsApp copies of notifications.
+  final bool whatsappOptIn;
+
   AppUser.fromJson(Map<String, dynamic> j)
     : id = j['id'],
       phoneNumber = j['phone_number'],
@@ -33,7 +36,8 @@ class AppUser {
       accountStatus = (j['account_status'] as String?) ??
           ((j['is_active'] == false) ? 'suspended' : 'active'),
       statusReason = j['status_reason'] as String?,
-      avatarUrl = j['avatar_url'];
+      avatarUrl = j['avatar_url'],
+      whatsappOptIn = j['whatsapp_opt_in_at'] != null;
 
   bool get isVaad => role == 'vaad';
   bool get needsOnboarding => onboardedAt == null && role != 'super_admin';
@@ -617,4 +621,80 @@ class ScheduleOccurrence {
   bool get isMeeting => eventType == 'meeting';
   bool get isAnnouncement => eventType == 'announcement';
   bool get isScheduleRule => !isMeeting && !isAnnouncement;
+}
+
+/// One row of the in-app notifications inbox (`GET /api/notifications`).
+class AppNotification {
+  final String id;
+
+  /// What kind it is, e.g. `ticket_status_changed`. The server may send a
+  /// kind this app version does not know; then [title] and [body] are shown
+  /// as they are.
+  final String type;
+
+  /// Server-written text (Hebrew) — the fallback for unknown types.
+  final String title;
+  final String body;
+
+  /// Machine-readable details; the keys depend on [type].
+  final Map<String, dynamic> data;
+
+  /// Null while unread.
+  final DateTime? readAt;
+  final DateTime createdAt;
+
+  const AppNotification._({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.body,
+    required this.data,
+    required this.readAt,
+    required this.createdAt,
+  });
+
+  AppNotification.fromJson(Map<String, dynamic> j)
+    : id = j['id'].toString(),
+      type = (j['type'] as String?) ?? '',
+      title = (j['title'] as String?) ?? '',
+      body = (j['body'] as String?) ?? '',
+      data = _notificationData(j['data']),
+      readAt = j['read_at'] != null
+          ? DateTime.parse(j['read_at'] as String)
+          : null,
+      createdAt = DateTime.parse(j['created_at'] as String);
+
+  bool get isUnread => readAt == null;
+
+  /// The ticket this notification is about, when it is about one.
+  String? get ticketId {
+    final id = data['ticket_id'];
+    return id is String && id.isNotEmpty ? id : null;
+  }
+
+  String? get ticketTitle {
+    final title = data['ticket_title'];
+    return title is String ? title : null;
+  }
+
+  String? get ticketStatus {
+    final status = data['status'];
+    return status is String ? status : null;
+  }
+
+  /// A copy marked as read at [at]; one already read keeps its own time.
+  AppNotification markedRead(DateTime at) => AppNotification._(
+    id: id,
+    type: type,
+    title: title,
+    body: body,
+    data: data,
+    readAt: readAt ?? at,
+    createdAt: createdAt,
+  );
+}
+
+Map<String, dynamic> _notificationData(Object? raw) {
+  if (raw is! Map) return const <String, dynamic>{};
+  return raw.map((key, value) => MapEntry(key.toString(), value));
 }

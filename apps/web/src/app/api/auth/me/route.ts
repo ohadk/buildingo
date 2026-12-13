@@ -74,6 +74,8 @@ const patchSchema = z.object({
   fullName: z.string().min(2).max(255).optional(),
   email: z.string().email().nullable().optional(),
   numOccupants: z.number().int().min(1).max(20).optional(),
+  /** WhatsApp copies of notifications: true opts in, false opts out. */
+  whatsappNotifications: z.boolean().optional(),
 });
 
 /** PATCH /api/auth/me — the signed-in user edits their own profile. */
@@ -89,8 +91,19 @@ export const PATCH = withErrorHandling(async (req: NextRequest) => {
     Object.assign(updates, userPiiStorageFields({ email: body.email }));
   }
   if (body.numOccupants !== undefined) updates.num_occupants = body.numOccupants;
+  if (body.whatsappNotifications === false) {
+    updates.whatsapp_opt_in_at = null;
+  } else if (body.whatsappNotifications === true && !user.whatsapp_opt_in_at) {
+    // The stored time is when consent was first given; switching it on
+    // again while it is already on is not new consent.
+    updates.whatsapp_opt_in_at = new Date().toISOString();
+  }
   if (Object.keys(updates).length === 0) {
-    throw new ApiError(400, "Nothing to update");
+    if (body.whatsappNotifications === undefined) {
+      throw new ApiError(400, "Nothing to update");
+    }
+    // Asked to opt in while already opted in: nothing to write, not an error.
+    return NextResponse.json({ user: await withAvatarUrl(user) });
   }
 
   const { data: updated, error } = await supabaseAdmin()

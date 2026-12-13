@@ -6,6 +6,7 @@ import {
   withErrorHandling,
 } from "@/lib/auth/session";
 import { logAudit } from "@/lib/audit";
+import { notifyTicketStatusChanged } from "@/lib/notify-ticket";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const categoryEnum = z.enum([
@@ -163,6 +164,14 @@ export const PATCH = withErrorHandling(
         building_id: ticket.building_id,
         label: STATUS_LABELS[nextStatus] ?? nextStatus,
         actor: user.id,
+      });
+      // Awaited: it never throws and is time-capped, and work left running
+      // after the response can be frozen by the host.
+      await notifyTicketStatusChanged({
+        ticket,
+        previousStatus: existing.status,
+        nextStatus,
+        actorId: user.id,
       });
     }
 
